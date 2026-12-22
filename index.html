@@ -132,6 +132,12 @@ mark{background:var(--mark);color:inherit;border-radius:4px}
   <h1>Mine merker</h1>
   <p class="muted">5 poeng for en riktig grammatikkoppgave, 10 poeng for en riktig flervalgsoppgave, og 30 poeng når du fullfører «2 Prøv» og setter deg et ekte mål.</p>
   <div class="badges" id="badges"></div>
+  <div class="card"><h2>Sikre utviklingen din</h2>
+    <p>Poengene og merkene dine ligger lagret på denne PC-en, uke etter uke. Hvis PC-en din noen gang blir nullstilt eller du bytter maskin, kan du ta vare på utviklingen med en liten fil.</p>
+    <p class="row"><button id="backup">Last ned sikkerhetskopi</button><button id="restoreBtn">Gjenopprett fra fil</button></p>
+    <input type="file" id="restoreFile" accept="application/json" hidden>
+    <p id="backupmsg" role="status" class="muted"></p>
+  </div>
 </section>
 <section id="v-larer" hidden>
   <h1>Lærersiden</h1>
@@ -651,6 +657,29 @@ function wipeAll(msgTarget){
 }
 $("#wipe").textContent="Slett alle mine data på denne PC-en";
 $("#wipe").addEventListener("click",function(){wipeAll(msg)});
+
+$("#backup").addEventListener("click",function(){
+  var data={};
+  for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k.indexOf("na_")===0)data[k]=localStorage.getItem(k)}
+  var blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+  var a=el("a");a.href=URL.createObjectURL(blob);a.download="norskarenaen-sikkerhetskopi.json";document.body.append(a);a.click();a.remove();
+  $("#backupmsg").textContent="Lagre fila i OneDrive eller Teams, så finner du den igjen neste gang.";
+});
+$("#restoreBtn").addEventListener("click",function(){$("#restoreFile").click()});
+$("#restoreFile").addEventListener("change",function(){
+  var f=this.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var data=JSON.parse(r.result);
+      Object.keys(data).forEach(function(k){if(k.indexOf("na_")===0)localStorage.setItem(k,data[k])});
+      $("#backupmsg").textContent="Utviklingen er hentet tilbake. Laster siden på nytt …";
+      setTimeout(function(){location.reload()},900);
+    }catch(e){$("#backupmsg").textContent="Fant ikke en gyldig sikkerhetskopi i den fila."}
+  };
+  r.readAsText(f);
+});
+
 document.querySelectorAll("nav button").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.v)})});
 renderStart();show("start");route();
 </script>
