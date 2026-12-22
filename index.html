@@ -693,7 +693,7 @@ renderStart();show("start");route();
 /* INNLOGGING MED BRUKERNAVN (uten passord) + valgfri sync til lærerens Google Sheet.
    Lim inn web-app-lenken fra Apps Script her når den er klar. Står den tom, fungerer
    alt som før, lokalt på hver PC, uten at noe sendes ut. */
-var SYNC_URL="";
+var SYNC_URL="https://script.google.com/macros/s/AKfycbyl9OtNgQvX1loH6I7_qSSFbYTwhFaAHZSZQgKYL1hYHdzeXeUt3JFtFcnvRB-ocqTNLw/exec";
 function sync(){
   if(!SYNC_URL)return;
   var u=load("username","");
