@@ -39,7 +39,7 @@ nav button[aria-current="page"]{background:var(--pop);border-color:var(--pop);co
 <header>
   <div class="top">
     <div class="logo">Norsk<b>arenaen</b></div>
-    <div class="score"><div id="level">Nivå: Benken · 0 poeng</div><div class="bar"><i id="xpbar"></i></div></div>
+    <div class="score"><div id="whoami" style="font-size:.85em;opacity:.9;margin-bottom:2px"></div><div id="level">Nivå: Benken · 0 poeng</div><div class="bar"><i id="xpbar"></i></div></div>
   </div>
   <nav>
     <button data-v="start">Start</button>
@@ -48,7 +48,14 @@ nav button[aria-current="page"]{background:var(--pop);border-color:var(--pop);co
     <button data-v="mine">Mine merker</button>
   </nav>
 </header>
-<main>
+<div id="gate" class="card" style="max-width:420px;margin:28px auto" hidden>
+  <h2>Hvem er du?</h2>
+  <p>Skriv brukernavnet du fikk av læreren, for eksempel «8A-Emma». Ikke noe passord.</p>
+  <p><input id="uname" autocomplete="off" spellcheck="false" placeholder="8A-Emma"></p>
+  <p class="row"><button class="go" id="unameGo">Fortsett</button></p>
+  <p id="unamemsg" role="status" class="muted"></p>
+</div>
+<main id="app">
 <style>
 .hero h1{font-size:clamp(1.8rem,5vw,2.8rem)}
 .picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:20px}
@@ -344,7 +351,7 @@ function score(){
     box.append(c);
   });
 }
-function give(key,p){if(st.done[key])return;st.done[key]=1;st.xp+=p;save("state",st);score()}
+function give(key,p){if(st.done[key])return;st.done[key]=1;st.xp+=p;save("state",st);score();sync()}
 function party(){
   for(var i=0;i<30;i++){var s=el("span",["⚽","🏅","⭐","🎉"][i%4],"fx");s.style.left=Math.random()*95+"vw";s.style.animationDelay=Math.random()*.6+"s";document.body.append(s);setTimeout(function(n){n.remove()},3200,s)}
 }
@@ -562,7 +569,7 @@ function goal(x,c){
     var g=i.value.trim();
     if(words(g)<3){msg.textContent="Skriv en hel setning først.";return}
     save("goal_"+x.id,g);var first=!st.badge[x.id];st.badge[x.id]=1;give("g"+x.id,30);save("state",st);score();
-    $("#goal").value=g;save("goal",g);
+    $("#goal").value=g;save("goal",g);sync();
     var s="Øvd på: "+x.name+" ("+new Date().toLocaleDateString("nb-NO")+")\nMitt mål: "+g;
     slip.textContent=s;slip.hidden=false;copy(s,msg);if(first)party();
   }),msg,slip,el("p","Lim kvitteringen inn på «Min side» i klassenotatblokka i Teams.","muted"));
@@ -682,6 +689,41 @@ $("#restoreFile").addEventListener("change",function(){
 
 document.querySelectorAll("nav button").forEach(function(b){b.addEventListener("click",function(){show(b.dataset.v)})});
 renderStart();show("start");route();
+
+/* INNLOGGING MED BRUKERNAVN (uten passord) + valgfri sync til lærerens Google Sheet.
+   Lim inn web-app-lenken fra Apps Script her når den er klar. Står den tom, fungerer
+   alt som før, lokalt på hver PC, uten at noe sendes ut. */
+var SYNC_URL="";
+function sync(){
+  if(!SYNC_URL)return;
+  var u=load("username","");
+  if(!u)return;
+  try{
+    fetch(SYNC_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({
+      u:u,xp:st.xp,badges:Object.keys(st.badge).filter(function(k){return st.badge[k]}).length,goal:load("goal",""),ts:new Date().toISOString()
+    })}).catch(function(){});
+  }catch(e){}
+}
+function requireLogin(){
+  var u=load("username",""),w=$("#whoami");w.textContent="";
+  if(u){
+    $("#gate").hidden=true;$("#app").hidden=false;
+    w.append("Innlogget som "+u+"  ·  ");
+    var b=btn("Bytt bruker","",function(){save("username","");requireLogin()});
+    b.style.cssText="padding:.05em .6em;font-size:.9em;border-color:#ffffff60;background:transparent;color:#fff";
+    w.append(b);
+    return true;
+  }
+  $("#gate").hidden=false;$("#app").hidden=true;$("#uname").focus();
+  return false;
+}
+$("#unameGo").addEventListener("click",function(){
+  var v=$("#uname").value.trim();
+  if(!v){$("#unamemsg").textContent="Skriv brukernavnet ditt først.";return}
+  save("username",v);requireLogin();sync();
+});
+$("#uname").addEventListener("keydown",function(e){if(e.key==="Enter")$("#unameGo").click()});
+requireLogin();
 </script>
 </body>
 </html>
