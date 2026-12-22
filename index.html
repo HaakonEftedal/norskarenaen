@@ -43,6 +43,7 @@ nav button[aria-current="page"]{background:var(--pop);border-color:var(--pop);co
   </div>
   <nav>
     <button data-v="start">Start</button>
+    <button data-v="plan">Min plan</button>
     <button data-v="skriv">Skriverom</button>
     <button data-v="mine">Mine merker</button>
   </nav>
@@ -64,6 +65,8 @@ ol.how li{margin-bottom:4px}
   <div class="picks" id="sk"></div>
   <h2>Skrive bedre tekster</h2>
   <div class="picks" id="picks"></div>
+  <h2>📖 Les og tolk</h2>
+  <div class="picks" id="les"></div>
   <div id="packs"></div>
   <div class="card"><label for="code"><b>Har du fått en pakkekode?</b></label>
     <p class="row"><input id="code" autocomplete="off" spellcheck="false" style="max-width:260px"><button class="go" id="unlock">Åpne</button></p><p id="codemsg" role="status"></p></div>
@@ -112,11 +115,19 @@ mark{background:var(--mark);color:inherit;border-radius:4px}
   </div>
 </section>
 <style>
+#plan-groups h2{margin-top:18px}
+#plan-groups .check{margin-bottom:6px}
 .badges{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .badge{text-align:center;opacity:.45;filter:grayscale(1)}
 .badge.on{opacity:1;filter:none;border:2px solid var(--pop)}
 .badge span{font-size:3rem;display:block}
 </style>
+<section id="v-plan" hidden>
+  <h1>Min treningsplan</h1>
+  <p>Hva fikk du tilbakemelding om? Kryss av det du skal øve på, så setter siden sammen en økt for deg – på tvers av alle øvinger.</p>
+  <div id="plan-groups"></div>
+  <div class="card"><h2>Din økt i dag</h2><div class="picks" id="plan-session"></div><p class="muted" id="plan-empty">Velg minst én ting over for å lage en økt.</p></div>
+</section>
 <section id="v-mine" hidden>
   <h1>Mine merker</h1>
   <p class="muted">5 poeng for en riktig grammatikkoppgave, 10 poeng for en riktig flervalgsoppgave, og 30 poeng når du fullfører «2 Prøv» og setter deg et ekte mål.</p>
@@ -209,6 +220,74 @@ EX.push(
  tip:"Siden markerer «han» og «hun». Har du jeg-forteller, sjekk at du ikke vet hva de andre tenker.",
  mark:W("han|hun"),sum:"Setninger med «han» eller «hun»"}
 );
+
+/* LES OG TOLK: originaltekster (ikke fra bøker), med noFix:true og cat:"lesing" */
+EX.push(
+{id:"kampen",icon:"\u26bd",cat:"lesing",noFix:true,name:"Kampen",sub:"Les og tolk \u00b7 personskildring",badge:"Leseren",
+ text:"Mathias sto i m\u00e5l med hjertet i halsen. Det sto 2\u20132, og dommeren hadde vist at det var \u00e9tt minutt igjen. Han kjente svetten renne under hjelmen han ikke hadde p\u00e5 seg lenger \u2014 den var glemt i garderoben etter oppvarmingen. Fra tribunen ropte faren hans navnet hans, men Mathias h\u00f8rte det knapt. Han s\u00e5 bare ballen. En spiller fra det andre laget dro forbi to forsvarere og skj\u00f8t hardt i hj\u00f8rnet. Mathias kastet seg. Han kjente ballen i fingertuppene et \u00f8yeblikk f\u00f8r den dundret i stolpen og ut. Tilskuerne p\u00e5 hjemmebenken jublet s\u00e5 h\u00f8yt at Mathias nesten ikke h\u00f8rte sluttsignalet. Han ble liggende i gresset noen sekunder til, og smilte for f\u00f8rste gang den dagen.",
+ q:[
+ ["Hva forteller teksten om stillingen i kampen?",["Det sto 2\u20132 med \u00e9tt minutt igjen","Hjemmelaget ledet 3\u20131","Kampen var allerede over"],"Det st\u00e5r rett ut i teksten."],
+ ["Hva viser at Mathias var veldig konsentrert?",["Han h\u00f8rte knapt at faren ropte navnet hans","Han vinket til tilskuerne","Han tenkte p\u00e5 garderoben"],"Det st\u00e5r direkte i teksten at han knapt h\u00f8rte faren."],
+ ["Hvilken setning viser at reddningen var i grenseland?",["\u00abBallen dundret i stolpen og ut\u00bb","\u00abTilskuerne jublet s\u00e5 h\u00f8yt\u00bb","\u00abHan ble liggende i gresset\u00bb"],"\u00abDundret i stolpen og ut\u00bb viser at ballen nesten gikk i mål."],
+ ["Hvorfor smilte Mathias til slutt, mener du?",["Fordi han klarte en viktig reddning like f\u00f8r slutt","Fordi laget hans tapte","Fordi faren ropte h\u00f8yt"],"Reddningen og sluttsignalet henger sammen med smilet hans."],
+ ["Hva slags tekst er dette et eksempel p\u00e5?",["En fortelling med personskildring","En faktaartikkel med tall","En oppskrift med fremgangsm\u00e5te"],"Teksten f\u00f8lger en person og bruker f\u00f8lelser og sanseinntrykk."]],
+ tip:"Siden leter bare etter anf\u00f8rselstegn og faste uttrykk. Den finner ikke alle bevis i teksten."},
+{id:"gjesping",icon:"\ud83d\ude34",cat:"lesing",noFix:true,name:"Hvorfor gjesper vi?",sub:"Les og tolk \u00b7 sakprosa",badge:"Forskeren",
+ text:"Nesten alle mennesker gjesper, og de fleste dyr med ryggrad gj\u00f8r det ogs\u00e5. Lenge trodde forskere at vi gjesper fordi kroppen trenger mer oksygen, men nyere studier tyder p\u00e5 noe annet. En teori handler om hjernetemperatur. N\u00e5r hjernen blir litt for varm, kan et gjesp fungere som en slags kj\u00f8ling, fordi den store inn\u00e5ndingen av luft senker temperaturen inni hodet. Det kan forklare hvorfor vi gjesper mer n\u00e5r vi er tr\u00f8tte eller stresset, og hvorfor vi gjesper sjeldnere i veldig kaldt v\u00e6r. Gjesping er ogs\u00e5 smittsomt. Ser du noen andre gjespe, \u00f8ker sjansen for at du gj\u00f8r det samme i l\u00f8pet av kort tid. Forskere tror dette kan henge sammen med empati og evnen til \u00e5 kjenne igjen andres f\u00f8lelser.",
+ q:[
+ ["Hva trodde forskere tidligere var grunnen til gjesping?",["At kroppen trengte mer oksygen","At hjernen ble for kald","At vi var smittet av andre"],"Det st\u00e5r direkte i f\u00f8rste del av teksten."],
+ ["Hva sier den nyere teorien om gjesping?",["At det kj\u00f8ler ned hjernen n\u00e5r den blir for varm","At det fyller lungene med oksygen","At det varmer opp kroppen"],"Teksten forklarer kj\u00f8le-teorien."],
+ ["Hvorfor gjesper vi sjeldnere i kaldt v\u00e6r, ifølge teksten?",["Fordi hjernen allerede er kj\u00f8lig nok","Fordi lungene fryser","Fordi vi sover mindre om vinteren"],"Gjesping kj\u00f8ler ned hjernen \u2013 i kulde trengs mindre av det."],
+ ["Hva menes med at gjesping er smittsomt?",["At sjansen for \u00e5 gjespe \u00f8ker n\u00e5r vi ser andre gjespe","At gjesping er en sykdom","At gjesping sprer forkj\u00f8lelse"],"Det st\u00e5r rett ut i teksten."],
+ ["Hva kan smittsom gjesping ha sammenheng med?",["Empati og evnen til \u00e5 kjenne igjen andres f\u00f8lelser","Hvor mye oksygen man puster inn","Hvor varmt det er ute"],"Det er den siste setningen i teksten."]],
+ tip:"Siden leter bare etter anf\u00f8rselstegn og faste uttrykk. Den finner ikke alle bevis i teksten."},
+{id:"forstesno",icon:"\u2744\ufe0f",cat:"lesing",noFix:true,name:"Den f\u00f8rste sn\u00f8en",sub:"Les og tolk \u00b7 milj\u00f8skildring",badge:"Sansemesteren",
+ text:"Sn\u00f8en kom stille om natten, uten varsel. Da Leah v\u00e5knet, var gaten utenfor forvandlet til noe hun nesten ikke kjente igjen. Tr\u00e6rne langs fortauet b\u00f8yde seg under en hvit, tung kappe, og den vanligvis gr\u00e5 asfalten l\u00e5 gjemt under et ubrutt teppe. Ingen fotspor, ingen bilspor, bare stillhet. Hun \u00e5pnet vinduet et \u00f8yeblikk og kjente den kalde, rene luften fylle rommet. Et sted lenger nede i gaten h\u00f8rte hun en sn\u00f8skuffe skrape mot stein, det eneste lyden i hele nabolaget. Leah ble st\u00e5ende lenge og se utover det hvite landskapet f\u00f8r hun endelig kledde p\u00e5 seg og gikk ut for \u00e5 v\u00e6re den f\u00f8rste som satte spor i sn\u00f8en.",
+ q:[
+ ["Hva var spesielt med sn\u00f8fallet?",["Det kom stille og uten varsel om natten","Det startet midt p\u00e5 dagen med sterk vind","Det hadde v\u00e6rt varslet lenge"],"F\u00f8rste setning i teksten."],
+ ["Hvilken setning viser at det var helt stille ute?",["\u00abIngen fotspor, ingen bilspor, bare stillhet\u00bb","\u00abTr\u00e6rne b\u00f8yde seg under en hvit, tung kappe\u00bb","\u00abHun \u00e5pnet vinduet et \u00f8yeblikk\u00bb"],"Den setningen sier det direkte."],
+ ["Hva gjorde Leah helt til slutt?",["Kledde p\u00e5 seg og gikk ut for \u00e5 sette de f\u00f8rste sporene","La seg til \u00e5 sove igjen","Ringte til en venn om sn\u00f8en"],"Det st\u00e5r i siste setning."],
+ ["Hvilke ord beskriver luften Leah kjente?",["Kald og ren","Varm og tung","Fuktig og skitten"],"Teksten bruker akkurat disse ordene."],
+ ["Hva slags tekst er dette et eksempel p\u00e5?",["En skildring som bruker sansene \u2013 se, h\u00f8re, kjenne","En faktaartikkel med tall og statistikk","En instruksjon med fremgangsm\u00e5te"],"Teksten viser lyd, syn og f\u00f8lelse i stedet for \u00e5 bare fortelle."]],
+ tip:"Siden leter bare etter anf\u00f8rselstegn og faste uttrykk. Den finner ikke alle bevis i teksten."}
+);
+/* NYNORSKARENAEN: reelt innhold til pakken "nynorsk" */
+EX.push(
+{p:"nynorsk",id:"nnord",icon:"\ud83d\udcd6",name:"Nynorske ord",sub:"Vanlege ord",badge:"Ordvekslaren",
+ why:"Mange vanlege bokm\u00e5lsord har eit anna ord p\u00e5 nynorsk. L\u00e6rer du dei vanlegaste, blir nynorsktekstar mykje lettare \u00e5 skrive.",
+ bad:"Jeg synes ikke jeg liker denne boken.",
+ good:"Eg synest ikkje eg likar denne boka.",
+ q:[
+ ["Kva heiter \u00abjeg\u00bb p\u00e5 nynorsk?",["eg","jei","meg"],"\u00abJeg\u00bb blir til \u00abeg\u00bb."],
+ ["Kva heiter \u00abikke\u00bb p\u00e5 nynorsk?",["ikkje","ikke","itte"],"\u00abIkke\u00bb blir til \u00abikkje\u00bb."],
+ ["Kva heiter \u00abmye\u00bb p\u00e5 nynorsk?",["mykje","my","mye"],"\u00abMye\u00bb blir til \u00abmykje\u00bb."],
+ ["Kva heiter \u00abboken\u00bb (bestemt form eintal) p\u00e5 nynorsk?",["boka","boken","boki"],"\u00abBok\u00bb er hokj\u00f8nn p\u00e5 nynorsk: boka."],
+ ["Kva heiter \u00abuke\u00bb p\u00e5 nynorsk?",["veke","uke","vika"],"\u00abUke\u00bb blir til \u00abveke\u00bb."]],
+ tip:"Pr\u00f8v \u00e5 bruke desse orda n\u00e5r du skriv ein nynorsktekst sj\u00f8l."},
+{p:"nynorsk",id:"nnpron",icon:"\ud83e\uddcd",name:"Nynorske pronomen",sub:"Eg, ho, dei",badge:"Pronomenmeister",
+ why:"Nokre pronomen endrar seg fr\u00e5 bokm\u00e5l til nynorsk: hun\u2192ho, de/dem\u2192dei. Andre, som \u00abmeg\u00bb og \u00abdeg\u00bb, er like.",
+ bad:"Hun sa at hun ville bli med dem.",
+ good:"Ho sa at ho ville bli med dei.",
+ q:[
+ ["Kva heiter \u00abhun\u00bb p\u00e5 nynorsk?",["ho","hu","hon"],"\u00abHun\u00bb blir til \u00abho\u00bb."],
+ ["Kva heiter \u00abde\u00bb (dei som gjer noko) p\u00e5 nynorsk?",["dei","de","dem"],"Nynorsk skil ikkje mellom de og dem \u2013 begge er \u00abdei\u00bb."],
+ ["Kva heiter \u00abdem\u00bb p\u00e5 nynorsk?",["dei","dem","oss"],"Nynorsk skil ikkje mellom de og dem \u2013 begge er \u00abdei\u00bb."],
+ ["Kva heiter \u00abjeg\u00bb p\u00e5 nynorsk?",["eg","jei","meg"],"\u00abJeg\u00bb blir til \u00abeg\u00bb."],
+ ["Kva heiter \u00abderes\u00bb (eigedom) p\u00e5 nynorsk?",["deira","deres","deira sin"],"\u00abDeres\u00bb blir til \u00abdeira\u00bb."]],
+ tip:"Les tekstar p\u00e5 nynorsk og sj\u00e5 etter desse orda \u2013 dei kjem igjen heile tida."},
+{p:"nynorsk",id:"nnverb",icon:"\ud83c\udfc3",name:"Nynorske verb",sub:"Kjem, seier, tenkjer",badge:"Verbmeister",
+ why:"Mange vanlege verb i presens (no-tid) ser litt annleis ut p\u00e5 nynorsk enn p\u00e5 bokm\u00e5l: kommer\u2192kjem, sier\u2192seier, tenker\u2192tenkjer.",
+ bad:"Jeg kommer og sier at jeg tenker meg om.",
+ good:"Eg kjem og seier at eg tenkjer meg om.",
+ q:[
+ ["Kva heiter \u00abkommer\u00bb p\u00e5 nynorsk (presens)?",["kjem","kjemmer","kommar"],"\u00abKommer\u00bb blir til \u00abkjem\u00bb."],
+ ["Kva heiter \u00absier\u00bb p\u00e5 nynorsk?",["seier","sei","sagt"],"\u00abSier\u00bb blir til \u00abseier\u00bb."],
+ ["Kva heiter \u00abtenker\u00bb p\u00e5 nynorsk?",["tenkjer","tenker","tenkte"],"\u00abTenker\u00bb blir til \u00abtenkjer\u00bb."],
+ ["Kva heiter \u00abspiser\u00bb p\u00e5 nynorsk?",["et","eter","spiser"],"\u00abSpiser\u00bb blir til \u00abet\u00bb."],
+ ["Kva heiter \u00abheter\u00bb p\u00e5 nynorsk?",["heiter","heter","heite"],"\u00abHeter\u00bb blir til \u00abheiter\u00bb."]],
+ tip:"Sj\u00e5 etter desse verba n\u00e5r du les nynorsktekstar."}
+);
+
 function opened(id){var k=PACKS.find(function(k){return k.id===id});return EX.some(function(x){return x.p===id})&&(new Date()>=new Date(k.date+"T00:00:00")||load("open",[]).indexOf(id)>-1)}
 /* SKRIV SELV: hver oppgave er [tekst, fasit (flere skilles med |), forklaring] */
 var G="Skriv ordet som mangler.",R="Ett ord er feil. Skriv bare det ordet riktig.",S="Skriv riktig, som ett ord eller flere.",H="Skriv hele setningen riktig.";
@@ -228,7 +307,14 @@ var SK=[
 {id:"dedem",icon:"👥",name:"De eller dem",sub:"Hvem gjør hva?",badge:"Lagspilleren",how:G,rule:"«De» gjør noe (som jeg). «Dem» får noe gjort med seg (som meg).",q:[
 ["___ spiller kamp i morgen.","de","De gjør noe."],["Jeg så ___ på butikken.","dem","De blir sett. Da heter det «dem»."],["Kan du gi boka til ___?","dem","Etter «til»: dem."],["I går dro ___ på kino.","de","De gjorde noe."],["Læreren hjalp ___ med oppgaven.","dem","Hjalp dem."],["Hvor bor ___ nå?","de","De bor."],["Vi spilte mot ___ i fjor.","dem","Etter «mot»: dem."],["Snart kommer ___ hjem.","de","De kommer."]]},
 {id:"hunhenne",icon:"🙋",name:"Han, ham, hun, henne",sub:"Små ord, store feil",badge:"Pronomenproff",how:G,rule:"«Hun» gjør noe (subjekt). «Henne» får noe gjort med seg (objekt). Det samme gjelder «han»/«ham», men «han» er også lov som objekt i uformell bokmål.",q:[
-["Jeg ringte til Mia og spurte ___ (Mia) om leksene.","henne","Spurte henne."],["___ (Mia) svarte med en gang.","hun","Hun svarte."],["Treneren ga ballen til ___ (Ida).","henne","Etter «til»: henne."],["I dag er ___ (Ida) kaptein.","hun","Hun er."],["Vi heiet på ___ (Per).","ham|han","Både «ham» og «han» er lov."],["___ (Per) scoret to mål.","han","Han scoret."]]}
+["Jeg ringte til Mia og spurte ___ (Mia) om leksene.","henne","Spurte henne."],["___ (Mia) svarte med en gang.","hun","Hun svarte."],["Treneren ga ballen til ___ (Ida).","henne","Etter «til»: henne."],["I dag er ___ (Ida) kaptein.","hun","Hun er."],["Vi heiet på ___ (Per).","ham|han","Både «ham» og «han» er lov."],["___ (Per) scoret to mål.","han","Han scoret."]]},
+{id:"ordklasser",icon:"\ud83c\udff7\ufe0f",name:"Ordklasser",sub:"Substantiv, verb, adjektiv ...",badge:"Ordklassemester",how:"Skriv ordklassen til det uthevede ordet: substantiv, verb, adjektiv, adverb eller pronomen.",q:[
+["Hunden **l\u00f8p** fort over bakken.","verb","L\u00f8p forteller hva hunden gjorde."],["Den **r\u00f8de** bilen sto parkert.","adjektiv","R\u00f8de beskriver bilen."],["**L\u00e6reren** delte ut b\u00f8ker.","substantiv","L\u00e6reren er en person."],["Hun l\u00f8p **fort** til skolen.","adverb","Fort forteller hvordan hun l\u00f8p."],["**Han** glemte sekken sin hjemme.","pronomen","Han st\u00e5r i stedet for et navn."],["Vi spiste en **stor** pizza i g\u00e5r.","adjektiv","Stor beskriver pizzaen."],["Ballen **traff** stolpen.","verb","Traff forteller hva som skjedde."],["**Skolen** v\u00e5r ligger n\u00e6r sj\u00f8en.","substantiv","Skolen er et sted."]]},
+{id:"verbtid",icon:"\u23f3",name:"Verbtider",sub:"Presens, preteritum, perfektum",badge:"Tidsmester",how:"Skriv riktig tidsform av verbet i parentes.",q:[
+["I g\u00e5r (spille) ___ vi fotball hele ettermiddagen.","spilte","Preteritum: noe som skjedde i g\u00e5r."],["Hver dag (g\u00e5) ___ jeg til skolen.","g\u00e5r","Presens: noe som skjer vanligvis."],["Jeg har allerede (gj\u00f8re) ___ leksene mine.","gjort","Perfektum med \u00abhar\u00bb."],["I morgen skal vi (reise) ___ til hytta.","reise","Etter \u00abskal\u00bb bruker vi infinitiv."],["Hun (lese) ___ boka ferdig i g\u00e5r kveld.","leste","Preteritum."],["Vi (spise) ___ middag klokka seks hver dag.","spiser","Presens: en vane."],["Han hadde aldri (se) ___ den filmen f\u00f8r.","sett","Perfektum med \u00abhadde\u00bb."],["N\u00e5 (le) ___ alle i klassen.","ler","Presens: skjer akkurat n\u00e5."]]},
+{id:"setningsbygning",icon:"\ud83e\uddf1",name:"Setningsbygning",sub:"Ord p\u00e5 rett plass",badge:"Byggmester",how:H,exact:1,q:[
+["i dag / jeg / er / glad","I dag er jeg glad.","Verbet kommer p\u00e5 andreplass n\u00e5r setningen starter med noe annet enn subjektet."],["ofte / vi / fotball / spiller","Vi spiller ofte fotball.","Subjekt f\u00f8rst, s\u00e5 verb."],["i kveld / skal / vi / se en film","I kveld skal vi se en film.","Verbet kommer rett etter \u00abi kveld\u00bb."],["hun / liker / b\u00f8ker / godt","Hun liker b\u00f8ker godt.","Vanlig rekkef\u00f8lge: subjekt, verb, resten."],["plutselig / regnet / det","Plutselig regnet det.","Verbet kommer rett etter \u00abplutselig\u00bb."],["p\u00e5 skolen / vi / m\u00f8tes / klokka \u00e5tte","P\u00e5 skolen m\u00f8tes vi klokka \u00e5tte.","Verbet kommer rett etter stedsuttrykket."],["aldri / han / glemmer / bursdagen min","Han glemmer aldri bursdagen min.","Her starter setningen med subjektet."],["i morgen / kommer / bestemor / p\u00e5 bes\u00f8k","I morgen kommer bestemor p\u00e5 bes\u00f8k.","Verbet kommer rett etter \u00abi morgen\u00bb."]]}
+
 ];
 var LATER=["Du gjentar deg","Vær mer presis","Du blander inn bokmål"];
 var LEVELS=[[0,"Benken"],[60,"Innbytter"],[130,"Startelleveren"],[200,"Kaptein"],[240,"Legende"],[400,"Landslaget"],[700,"Proff"],[1100,"Verdensmester"]];
@@ -257,17 +343,56 @@ function party(){
   for(var i=0;i<30;i++){var s=el("span",["⚽","🏅","⭐","🎉"][i%4],"fx");s.style.left=Math.random()*95+"vw";s.style.animationDelay=Math.random()*.6+"s";document.body.append(s);setTimeout(function(n){n.remove()},3200,s)}
 }
 function show(v){
-  ["start","ov","skriv","mine","larer"].forEach(function(n){$("#v-"+n).hidden=n!==v});
+  ["start","ov","skriv","mine","larer","plan"].forEach(function(n){$("#v-"+n).hidden=n!==v});
   document.querySelectorAll("nav button").forEach(function(b){if(b.dataset.v===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  if(v==="plan")renderPlan();
   scrollTo(0,0);
 }
 
 function tile(x){var b=btn(null,"pick",function(){openEx(x,0)});b.append(el("span",x.icon,"e"),el("strong",x.name),el("span",x.sub,"muted"));return b}
 function locked(n,t){var b=el("button",null,"pick");b.disabled=true;b.append(el("span","🔒","e"),el("strong",n),el("span",t,"muted"));return b}
+function catalog(){return EX.filter(function(x){return !x.p||opened(x.p)}).concat(SK)}
+function catOf(x){if(x.how)return "Språkverkstedet";if(x.cat==="lesing")return "Les og tolk";if(x.p==="fortelling")return "Fortellerverkstedet";if(x.p==="nynorsk")return "Nynorskarenaen";return "Skriveverkstedet"}
+function openAny(x){if(x.how)openSk(x);else openEx(x,0)}
+function renderPlan(){
+  var box=$("#plan-groups");box.textContent="";
+  var groups={},order=["Skriveverkstedet","Språkverkstedet","Les og tolk","Fortellerverkstedet","Nynorskarenaen"];
+  catalog().forEach(function(x){var k=catOf(x);(groups[k]=groups[k]||[]).push(x)});
+  var focus=load("focus",[]);
+  order.forEach(function(cat){
+    if(!groups[cat])return;
+    box.append(el("h2",cat));
+    var wrap=el("div",null,"check");
+    groups[cat].forEach(function(x){
+      var lab=el("label"),cb=el("input");cb.type="checkbox";cb.checked=focus.indexOf(x.id)>-1;
+      cb.addEventListener("change",function(){
+        var f=load("focus",[]);
+        if(cb.checked){if(f.indexOf(x.id)<0)f.push(x.id)}else f=f.filter(function(i){return i!==x.id});
+        save("focus",f);renderSession();
+      });
+      lab.append(cb,document.createTextNode(" "+x.icon+" "+x.name+(st.badge[x.id]?" ✅":"")));
+      wrap.append(lab);
+    });
+    box.append(wrap);
+  });
+  renderSession();
+}
+function renderSession(){
+  var focus=load("focus",[]),box=$("#plan-session");box.textContent="";
+  var items=catalog().filter(function(x){return focus.indexOf(x.id)>-1});
+  $("#plan-empty").hidden=items.length>0;
+  items.forEach(function(x){
+    var b=btn(null,"pick",function(){openAny(x)});
+    b.append(el("span",x.icon,"e"),el("strong",x.name),el("span",st.badge[x.id]?"Mestret ✅":"Ikke øvd ennå","muted"));
+    box.append(b);
+  });
+}
 function renderStart(){
   var g=$("#picks");g.textContent="";
-  EX.filter(function(x){return !x.p}).forEach(function(x){g.append(tile(x))});
+  EX.filter(function(x){return !x.p&&!x.cat}).forEach(function(x){g.append(tile(x))});
   LATER.forEach(function(n){g.append(locked(n,"Kommer snart"))});
+  var lb=$("#les");lb.textContent="";
+  EX.filter(function(x){return x.cat==="lesing"}).forEach(function(x){lb.append(tile(x))});
   var w=$("#sk");w.textContent="";
   SK.forEach(function(x){var b=btn(null,"pick",function(){openSk(x)});b.append(el("span",x.icon,"e"),el("strong",x.name),el("span",x.sub,"muted"));w.append(b)});
   var mix=btn(null,"pick",function(){openSk(null)});mix.append(el("span","🎲","e"),el("strong","Blandet runde"),el("span","Ti oppgaver fra alt","muted"));w.append(mix);
@@ -299,6 +424,7 @@ function route(){
 }
 $("#tolarer").addEventListener("click",function(){show("larer")});
 addEventListener("hashchange",route);
+
 
 function norm(t,exact){t=t.trim().replace(/\s+/g," ").replace(/[.!?]$/,"");return exact?t:t.toLowerCase()}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
@@ -348,13 +474,15 @@ function openEx(x,step){
   var v=$("#v-ov");v.textContent="";show("ov");
   v.append(el("h1",x.icon+" "+x.name));
   var nav=el("div",null,"steps");
-  ["1 Se","2 Prøv","3 Fiks din egen","4 Ta med videre"].forEach(function(t,i){var b=btn(t,"",function(){openEx(x,i)});if(i===step)b.setAttribute("aria-current","step");nav.append(b)});
+  var stepsArr=x.noFix?["1 Les","2 Svar","3 Ta med videre"]:["1 Se","2 Prøv","3 Fiks din egen","4 Ta med videre"];
+  stepsArr.forEach(function(t,i){var b=btn(t,"",function(){openEx(x,i)});if(i===step)b.setAttribute("aria-current","step");nav.append(b)});
   v.append(nav);
   var c=el("div",null,"card");v.append(c);
   if(step===0){
-    c.append(el("p",x.why),el("h3","Sånn blir det tungt"),el("div",x.bad,"ex bad"),el("h3","Sånn blir det bra"),el("div",x.good,"ex good"),btn("Prøv selv →","go",function(){openEx(x,1)}));
+    if(x.noFix)c.append(el("p",x.text,"ex"),btn("Jeg har lest, gå videre →","go",function(){openEx(x,1)}));
+    else c.append(el("p",x.why),el("h3","Sånn blir det tungt"),el("div",x.bad,"ex bad"),el("h3","Sånn blir det bra"),el("div",x.good,"ex good"),btn("Prøv selv →","go",function(){openEx(x,1)}));
   }else if(step===1){quiz(x,c,0,0)}
-  else if(step===2){fix(x,c)}
+  else if(!x.noFix&&step===2){fix(x,c)}
   else{goal(x,c)}
 }
 function quiz(x,c,i,right){
@@ -364,7 +492,7 @@ function quiz(x,c,i,right){
     c.append(el("h2",right+" av "+x.q.length+" riktige"));
     c.append(el("p",right===x.q.length?"Full pott!":right>=3?"Bra jobba. Prøv gjerne en gang til.":"Les «Se» en gang til og prøv på nytt."));
     var r=el("div",null,"row");
-    r.append(btn("Prøv igjen","",function(){quiz(x,c,0,0)}),btn("Fiks din egen tekst →","go",function(){openEx(x,2)}));
+    r.append(btn("Prøv igjen","",function(){quiz(x,c,0,0)}),btn(x.noFix?"Ta med videre →":"Fiks din egen tekst →","go",function(){openEx(x,2)}));
     c.append(r);if(right===x.q.length)party();return;
   }
   var q=x.q[i];
