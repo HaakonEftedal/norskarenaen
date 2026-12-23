@@ -109,6 +109,16 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--mestret);flex:non
 mark{background:var(--marker);color:inherit;border-radius:3px}
 .resultat{font:700 3rem/1 var(--overskrift)}
 
+/* Tema: øvelser i stigende vanskelighet, med skriving imellom */
+.sti{display:grid;gap:var(--m4)}.sti h2{margin-top:var(--m4)}.sti h2:first-child{margin-top:0}
+.skrivesteg{display:grid;gap:var(--m3);border-left:4px solid var(--linje-sterk);padding-left:var(--m4)}
+.skrivesteg.neste{border-color:var(--mestret)}
+.sti em{font-style:normal;font-weight:600;color:var(--mestret);margin-left:10px;white-space:nowrap}.sti h3 em{font:600 .9375rem var(--brod)}
+.ov.neste{box-shadow:inset 4px 0 0 var(--mestret)}
+.utkastboks{display:grid;gap:var(--m3)}
+.plantema{border-top:1px solid var(--linje);padding:4px 0}.plantema summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}.plantema summary::before{content:"";width:8px;height:8px;border:solid var(--dempet);border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 12px 0 4px}.plantema[open] summary::before{transform:rotate(45deg)}
+.kort p a,.side p.dempet a{overflow-wrap:anywhere}
+
 /* Utvikling */
 .profil{display:grid;gap:var(--m4)}
 .profil-rad{display:grid;grid-template-columns:110px 1fr 130px;gap:var(--m4);align-items:center}

@@ -95,10 +95,30 @@ addEventListener("storage",function(e){
 });
 
 /* ---------- Pakker ---------- */
-function aapen(id){var p=PAKKER.find(function(p){return p.id===id});return !p||new Date()>=new Date(p.dato+"T00:00:00")||hent("open",[]).indexOf(id)>-1}
+function aapen(id){var p=PAKKER.find(function(p){return p.id===id});return !p||new Date()>=new Date(p.dato+"T00:00:00")||hent("open",[]).indexOf(id)>-1||!!(window.PLATTFORM&&PLATTFORM.aapnet(id))}
 function aapne(id){var o=hent("open",[]);if(o.indexOf(id)<0){o.push(id);lagre("open",o)}}
 function tilgjengelige(){return OPPGAVER.filter(function(x){return !x.pakke||aapen(x.pakke)})}
 function finn(id){return OPPGAVER.find(function(x){return x.id===id})}
+
+/* ---------- Temaer og skriveoppdrag ----------
+   Rekkefølgen er et forslag. Ingenting er låst bak noe annet, bortsett fra pakkene. */
+var TRINNAVN=["Grunntrening","Kampnivå","Mesterutfordring"];
+function oppdrag(id){return SKRIVEOPPDRAG.find(function(x){return x.id===id})}
+function kanAapnes(x){return !x.pakke||aapen(x.pakke)}
+function temaer(omraade){return TEMAER.filter(function(t){return kanAapnes(t)&&(!omraade||t.omraade===omraade)})}
+/* Bare det eleven har tilgang til. Tomme grupper faller bort. */
+function rekke(t){return t.rekke.map(function(r){if(!Array.isArray(r)){var x=finn(r);return kanAapnes(x)?x:null}var l=r.map(oppdrag).filter(kanAapnes);return l.length?l:null}).filter(Boolean)}
+function temaFor(id){return TEMAER.find(function(t){return t.rekke.some(function(r){return Array.isArray(r)?r.indexOf(id)>-1:r===id})})}
+/* [klasse, tekst, ferdig] */
+function tekststatus(id){
+  if(window.PLATTFORM){var p=PLATTFORM.tekststatus(id);if(p)return p}
+  if((hent("tekst_"+id,null)||{}).lastet)return ["mestret","Skrevet",true];
+  return ord(hent("utk_"+id,"")||"")?["pabegynt","Utkast",false]:["","",false];
+}
+function temaTall(t){var o=0,m=0,s=0,f=0;rekke(t).forEach(function(r){if(Array.isArray(r))r.forEach(function(q){s++;if(tekststatus(q.id)[2])f++});else{o++;if(mestret(r.id))m++}});return {ov:o,mestret:m,tekster:s,skrevet:f}}
+/* Første øvelse som ikke er mestret, eller første skrivepunkt uten en ferdig tekst */
+function nesteITema(t){return rekke(t).find(function(r){return Array.isArray(r)?!r.some(function(q){return tekststatus(q.id)[2]}):!mestret(r.id)})||null}
+function minutter(x){return x.sporsmaal?Math.max(3,Math.round(Math.min(x.type==="skriv"?8:99,x.sporsmaal.length)*.6)+(x.tekst?2:0)):[15,30,60][x.nivaa-1]}
 
 /* ---------- Synkronisering ---------- */
 var synkTimer=null;
@@ -144,6 +164,8 @@ function rute(){
   if(h.indexOf("apne-")===0&&PAKKER.some(function(p){return p.id===h.slice(5)})){aapne(h.slice(5));history.replaceState(null,"","#hjem");hjem()}
   else if(a[0]==="ov"&&a[1]==="blandet")ovSkriv(null);
   else if(a[0]==="ov"&&finn(a[1])&&(!finn(a[1]).pakke||aapen(finn(a[1]).pakke)))ovelse(finn(a[1]),+a[2]||0);
+  else if(a[0]==="tema"&&temaer().some(function(t){return t.id===a[1]}))temaside(TEMAER.find(function(t){return t.id===a[1]}));
+  else if(a[0]==="tekst"&&oppdrag(a[1])&&kanAapnes(oppdrag(a[1])))oppdragside(oppdrag(a[1]));
   else if(a[0]==="plan")plan();else if(a[0]==="skriv")skriverom();else if(a[0]==="utvikling")utvikling();else hjem();
   if(!forsteVisning&&!$("#innhold").contains(document.activeElement))$("#innhold").focus({preventScroll:true});
   forsteVisning=false;
@@ -216,8 +238,8 @@ function hjem(){
     var alle=tilgjengelige().filter(function(x){return x.omraade===o}),laast=PAKKER.filter(function(p){return !aapen(p.id)&&p.navn===o})[0];
     if(!alle.length&&!laast)return;
     var g=el("section",{k:"gruppe"}),l=el("div",{k:"liste to"});
-    g.append(el("div",{k:"gruppehode"},el("h2",{t:o}),alle.length?el("span",{k:"dempet",t:alle.filter(function(x){return mestret(x.id)}).length+" av "+alle.length+" mestret"}):null),l);
-    alle.forEach(function(x){l.append(rad(x))});
+    g.append(el("div",{k:"gruppehode"},el("h2",{t:o}),alle.length?el("span",{k:"dempet",t:alle.filter(function(x){return mestret(x.id)}).length+" av "+alle.length+" øvelser mestret"}):null),l);
+    temaer(o).forEach(function(t){l.append(temarad(t))});
     if(o==="Språk")l.append(el("button",{type:"button",k:"ov",paa:{click:function(){location.hash="ov/blandet"}}},ikon("blandet"),el("span",{},el("b",{t:"Blandet runde"}),el("small",{t:"Ti oppgaver fra alle språktemaene"})),el("span"),ikon("pil")));
     if(laast)l.append(el("button",{type:"button",k:"ov",disabled:true},ikon("laas"),el("span",{},el("b",{t:laast.navn+"pakken"}),el("small",{t:"Åpner i "+laast.uke+", eller med kode fra læreren"})),el("span"),el("span")));
     s.append(g);
@@ -229,9 +251,80 @@ function hjem(){
   s.append(f);
 }
 
+/* ---------- Tema ---------- */
+function temarad(t){
+  var n=temaTall(t),forste=finn(t.rekke[0]),ferdig=n.mestret===n.ov&&n.skrevet;
+  return el("button",{type:"button",k:"ov",paa:{click:function(){location.hash="tema/"+t.id}}},ikon(forste.ikon),el("span",{},el("b",{t:t.navn}),el("small",{t:n.ov+" øvelser og "+n.tekster+" skriveoppdrag"})),
+    n.mestret||n.skrevet?el("span",{k:"status"+(ferdig?" mestret":""),t:n.mestret+" av "+n.ov+" mestret"}):el("span"),ikon("pil"));
+}
+function tekstrad(q){
+  var s=tekststatus(q.id);
+  return el("button",{type:"button",k:"ov tekst",paa:{click:function(){location.hash="tekst/"+q.id}}},ikon("penn"),
+    el("span",{},el("b",{t:q.tittel}),el("small",{t:[q.type==="Nynorsk"?"Tekst på nynorsk":q.type,q.min+"–"+q.maks+" ord","ca. "+minutter(q)+" min"].join(" · ")})),s[1]?el("span",{k:"status "+s[0],t:s[1]}):el("span"),ikon("pil"));
+}
+function temaside(t){
+  var s=vis("hjem","smal"),n=temaTall(t),neste=nesteITema(t),niv=0,sti=el("div",{k:"sti"}),liste=null;
+  s.append(el("div",{},el("p",{k:"dempet"},el("a",{href:"#hjem",t:t.omraade})),el("h1",{t:t.navn}),el("p",{k:"ingress",t:n.mestret+" av "+n.ov+" øvelser mestret. "+(n.skrevet?n.skrevet+(n.skrevet===1?" tekst":" tekster")+" skrevet.":"Du får bruke det du øver på, i egne tekster underveis.")})));
+  function merk(rad){rad.classList.add("neste");rad.querySelector("small").append(el("em",{t:"Anbefalt neste"}));return rad}
+  rekke(t).forEach(function(r){
+    if(Array.isArray(r)){
+      var k=el("section",{k:"skrivesteg"},el("h3",{t:r.length>1?"Skriv selv. Velg én av disse":"Skriv selv"})),l=el("div",{k:"liste"});
+      r.forEach(function(q){var z=tekstrad(q);if(r.length>1)z.querySelector("small").prepend(TRINNAVN[q.nivaa-1]+" · ");l.append(z)});if(r===neste||neste&&Array.isArray(neste)&&neste[0]===r[0]&&!sti.querySelector(".neste"))k.classList.add("neste"),k.firstChild.append(el("em",{t:"Anbefalt neste"}));k.append(l);sti.append(k);liste=null;return;
+    }
+    if(r.nivaa!==niv){niv=r.nivaa;sti.append(el("h2",{t:TRINNAVN[niv-1]}));liste=null}
+    if(!liste){liste=el("div",{k:"liste"});sti.append(liste)}
+    var z=rad(r);z.querySelector("small").textContent+=" · ca. "+minutter(r)+" min";liste.append(r===neste?merk(z):z);
+  });
+  s.append(sti,el("p",{k:"dempet",t:"Rekkefølgen er et forslag. Du kan starte hvor du vil, og ta øvelser på nytt."}));
+}
+
+/* ---------- Skriveoppdrag ---------- */
+/* Oppgaven, kilden og kravene. Brukes både her og ved innlevering. */
+function oppdragsinfo(q,aapent){
+  var l=q.maalform==="nynorsk"?"nn":null,i=el("details",{k:"kort",style:"display:block",open:aapent!==false},el("summary",{t:"Oppgaven",style:"font-weight:700;cursor:pointer"}),el("p",{t:q.tekst,lang:l,style:"margin-top:12px"}));
+  if(q.kilde)i.append(el("h3",{t:/^(Tekst 1|Øving: Kilde)/.test(q.kilde)?"Tekstene du skal bruke":"Teksten du skal bruke",style:"margin:16px 0 8px"}),el("div",{k:"eks",t:q.kilde}));
+  if(q.suksess.length)i.append(el("h3",{t:"Slik lykkes du",style:"margin-top:16px"}),el("ul",{lang:l},...q.suksess.map(function(x){return el("li",{t:x})})));
+  var ov=(q.etterOving||[]).map(finn).filter(function(x){return x&&kanAapnes(x)&&!mestret(x.id)});
+  if(ov.length)i.append(el("p",{k:"dempet",style:"margin-top:16px"},"Lurt å øve på først: ",...ov.reduce(function(a,x,n){if(n)a.push(", ");a.push(el("a",{href:"#ov/"+x.id,t:x.navn}));return a},[]),"."));
+  return i;
+}
+/* Førsteutkastet tas vare på, så eleven kan se hva som er blitt bedre. Skrives bare over når eleven ber om det. */
+function forsteutkast(id,q,felt){
+  var b=el("div",{k:"utkastboks",role:"status"});
+  function tegn(fokus){
+    var u=hent("utk1_"+id,null);
+    if(!u)b.replaceChildren(el("p",{k:"dempet",t:"Når du har skrevet ferdig første gang, tar vi vare på utkastet. Så får du ett råd om hva du kan forbedre."}),el("div",{},knapp("Jeg er ferdig med førsteutkastet","",function(){
+      if(ord(felt.value)<Math.min(30,(q.min||30)/2)){b.firstChild.textContent="Skriv litt mer først.";felt.focus();return}
+      lagre("utk1_"+id,{tekst:felt.value,tid:Date.now()});tegn(true)})));
+    else{
+      var h=el("h3",{t:"Forbedre teksten",tabindex:"-1",style:"outline:none"});
+      b.replaceChildren(h,el("p",{t:q.revisjon||"Velg ett avsnitt og gjør det bedre.",lang:q.maalform==="nynorsk"?"nn":null}),el("details",{},el("summary",{t:"Se førsteutkastet ("+ord(u.tekst)+" ord)"}),el("div",{k:"eks",style:"margin-top:12px",t:u.tekst})),el("div",{},knapp("Bytt ut førsteutkastet med teksten slik den er nå","stille",function(){lagre("utk1_"+id,{tekst:felt.value,tid:Date.now()});tegn(true)})));
+      if(fokus)h.focus({preventScroll:true});
+    }
+  }
+  tegn();return b;
+}
+function oppdragside(q){
+  var t=temaFor(q.id),s=vis("hjem","smal"),te=el("textarea",{id:"ot","aria-label":"Teksten din",placeholder:"Start her",spellcheck:"false",lang:q.maalform==="nynorsk"?"nn":null}),wc=el("b"),la=el("span",{k:"dempet",role:"status"}),m=el("p",{k:"melding",role:"status"}),nk="utk_"+q.id;
+  s.append(el("div",{},el("p",{k:"dempet"},el("a",{href:"#tema/"+t.id,t:t.navn}),". "+TRINNAVN[q.nivaa-1]+", "+q.type.toLowerCase()),el("h1",{t:q.tittel,lang:q.maalform==="nynorsk"?"nn":null})),oppdragsinfo(q));
+  te.value=hent(nk,"")||"";function tell(){wc.textContent=ord(te.value)+" ord (mål: "+q.min+"–"+q.maks+")"}tell();
+  te.addEventListener("input",function(){la.textContent=lagre(nk,te.value)?"Lagret på denne PC-en":"Får ikke lagret her. Last ned før du lukker siden.";tell()});
+  s.append(el("section",{k:"kort ark"},te,el("div",{k:"rad"},wc,la)),el("section",{k:"kort"},forsteutkast(q.id,q,te)),el("div",{k:"rad"},knapp("Last ned som Word","hoved",function(){
+    if(!ord(te.value)){m.textContent="Skriv noe først.";te.focus();return}
+    var u=hent("utk1_"+q.id,null),x=u&&u.tekst.trim()!==te.value.trim()?[["Førsteutkast",u.tekst]]:[];
+    try{lastNed(word(q.tittel,"",te.value,x),q.tittel.replace(/[^\p{L}\p{N} _-]/gu,"").trim()+".docx");lagre("tekst_"+q.id,{lastet:Date.now()});m.textContent="Teksten er ikke levert ennå. Finn fila i Nedlastinger."+(x.length?" Førsteutkastet ligger nederst i fila.":"")}catch(e){m.textContent="Fila ble ikke laget. Bruk «Kopier teksten» i stedet."}
+  }),knapp("Kopier teksten","",function(){kopier(q.tittel+"\n\n"+te.value,m)}),knapp("Til temaet","stille",function(){location.hash="tema/"+t.id})),m);
+}
+
 /* ---------- Øvelser ---------- */
 function hode(s,x,navn){
-  s.append(el("div",{},el("p",{k:"dempet",t:x?x.omraade:"Språk"}),el("h1",{t:navn||x.navn})));
+  var t=x&&temaFor(x.id);
+  s.append(el("div",{},el("p",{k:"dempet"},t&&kanAapnes(t)?el("a",{href:"#tema/"+t.id,t:t.navn}):"Språk"),el("h1",{t:navn||x.navn})));
+}
+/* Det som kommer etter denne øvelsen i temaet */
+function nesteEtter(x){
+  var t=temaFor(x.id),l=t?rekke(t):[],i=l.indexOf(x),r=l[i+1];if(i<0||!r)return null;
+  return Array.isArray(r)?r.length>1?knapp("Neste: skriv en egen tekst","",function(){location.hash="tema/"+t.id}):knapp("Neste: skriv «"+r[0].tittel+"»","",function(){location.hash="tekst/"+r[0].id}):knapp("Neste: "+r.navn,"",function(){location.hash="ov/"+r.id});
 }
 function ovelse(x,trinn){
   if(x.type==="skriv"){ovSkriv(x);return}
@@ -261,7 +354,8 @@ function oppsummering(k,x,riktige,av,nytt,igjen,videre){
   k.replaceChildren(el("p",{k:"dempet",t:"Riktig på første forsøk"}),el("p",{k:"resultat",t:riktige+" av "+av}));
   var h=el("h2",{tabindex:"-1",t:nytt?"Du har mestret «"+x.navn+"»!":riktige/av>=MESTRET?"Dette kan du.":riktige?"Du er i gang.":"Dette var vanskelig."});h.style.outline="none";
   k.append(h,el("p",{t:nytt?"Merket «"+x.merke+"» er ditt.":riktige/av>=MESTRET?"Prøv gjerne noe nytt.":"Du trenger "+Math.ceil(av*MESTRET)+" av "+av+" for å mestre øvelsen. Les regelen en gang til, og ta en ny runde."}));
-  k.append(el("div",{k:"rad"},videre,knapp("Ny runde",videre?"":"hoved",igjen),knapp("Til oversikten","stille",function(){location.hash="hjem"})));h.focus({preventScroll:true});
+  var ne=nesteEtter(x),bra=riktige/av>=MESTRET;if(ne&&bra&&!videre)ne.classList.add("hoved");
+  k.append(el("div",{k:"rad"},videre,bra?ne:null,knapp("Ny runde",videre||ne&&bra?"":"hoved",igjen),bra?null:ne,knapp("Til temaet","stille",function(){location.hash="tema/"+temaFor(x.id).id})));h.focus({preventScroll:true});
 }
 /* Runden lagres etter hvert svar, så eleven kan lukke siden og fortsette. */
 function velg(x,k){
@@ -311,7 +405,7 @@ function ovSkriv(x){
   hode(s,x,x?x.navn:"Blandet runde");
   if(x)s.append(el("details",{open:true,k:"kort",style:"display:block"},el("summary",{t:"Regelen",style:"font-weight:700;cursor:pointer"}),el("p",{t:x.regel,style:"margin-top:8px"})));
   s.append(k);
-  var alle={};OPPGAVER.forEach(function(t){if(t.type==="skriv"&&(!x||x===t))t.sporsmaal.forEach(function(q){alle[q.id]=[t,q]})});
+  var alle={};OPPGAVER.forEach(function(t){if(t.type==="skriv"&&(x?x===t:t.omraade==="Språk"&&kanAapnes(t)))t.sporsmaal.forEach(function(q){alle[q.id]=[t,q]})});
   var r=hent("runde_"+id,null);
   if(!r||!r.ids||!r.ids.every(function(i){return alle[i]})||r.n>r.ids.length)r={n:0,riktige:0,rekke:0,ids:stokk(Object.keys(alle)).slice(0,x?8:10)};
   function vis1(){
@@ -379,7 +473,7 @@ function maal(x,k){
       var g=i.value.trim();if(ord(g)<3){m.textContent="Skriv en hel setning først.";i.focus();return}
       lagre("goal_"+x.id,g);lagre("goal",g);poeng("m"+x.id,10);synk();
       var t="Øvd på: "+x.navn+" ("+new Date().toLocaleDateString("nb-NO")+")\nStatus: "+status(x.id)[1]+"\nMitt mål: "+g;kv.textContent=t;kv.hidden=false;kopier(t,m);
-    }),knapp("Til oversikten","stille",function(){location.hash="hjem"})),m,kv,el("p",{k:"dempet",t:"Lim målet inn på «Min side» i klassenotatblokka i Teams."}));
+    }),nesteEtter(x),knapp("Til temaet","stille",function(){location.hash="tema/"+temaFor(x.id).id})),m,kv,el("p",{k:"dempet",t:"Lim målet inn på «Min side» i klassenotatblokka i Teams."}));
 }
 
 /* ---------- Min plan ---------- */
@@ -392,9 +486,9 @@ function plan(){
     var li=el("div",{k:"liste"});l.forEach(function(x){li.append(rad(x))});okt.append(li);
   }
   OMRAADER.forEach(function(o){
-    var l=tilgjengelige().filter(function(x){return x.omraade===o});if(!l.length)return;
+    var l=temaer(o);if(!l.length)return;
     var g=el("fieldset",{style:"border:0;margin:0;padding:0"},el("legend",{t:o,style:"font:700 1.0625rem var(--overskrift);padding:0"}));
-    l.forEach(function(x){var c=el("input",{type:"checkbox","data-plan":x.id,paa:{change:function(){var f=hent("focus",[]).filter(function(i){return i!==x.id});if(c.checked)f.push(x.id);lagre("focus",f);tegn()}}});c.checked=hent("focus",[]).indexOf(x.id)>-1;g.append(el("label",{k:"valg"},c,x.navn))});
+    l.forEach(function(t){var x=rekke(t).filter(function(r){return !Array.isArray(r)}),f=hent("focus",[]),d=el("details",{k:"plantema",open:x.some(function(y){return f.indexOf(y.id)>-1})},el("summary",{t:t.navn}));x.forEach(function(x){var c=el("input",{type:"checkbox","data-plan":x.id,paa:{change:function(){var f=hent("focus",[]).filter(function(i){return i!==x.id});if(c.checked)f.push(x.id);lagre("focus",f);tegn()}}});c.checked=f.indexOf(x.id)>-1;d.append(el("label",{k:"valg"},c,x.navn))});g.append(d)});
     valg.append(g);
   });
   tegn();
@@ -410,8 +504,9 @@ function utvikling(){
   p.append(el("p",{k:"dempet",t:"Du mestrer en øvelse når du får minst 80 prosent riktig på første forsøk i en hel runde."}));s.append(p);
   var ov=t.filter(function(x){return (st.prog[x.id]||{}).start&&!mestret(x.id)});
   if(ov.length){var l=el("div",{k:"liste"});ov.forEach(function(x){l.append(rad(x))});s.append(el("section",{k:"gruppe"},el("h2",{t:"Øv mer på dette"}),l))}
-  var ul=el("ul",{k:"merker"});t.forEach(function(x){var ok=mestret(x.id);ul.append(el("li",{k:ok?"tatt":""},ikon(x.ikon),el("span",{},el("b",{t:x.merke}),el("small",{t:ok?"Mestret":x.navn}))))});
-  s.append(el("section",{k:"gruppe"},el("h2",{t:"Merker"}),ul));
+  function merkeliste(l){var ul=el("ul",{k:"merker"});l.forEach(function(x){var ok=mestret(x.id);ul.append(el("li",{k:ok?"tatt":""},ikon(x.ikon),el("span",{},el("b",{t:x.merke}),el("small",{t:ok?"Mestret":x.navn}))))});return ul}
+  var tatt=t.filter(function(x){return mestret(x.id)}),igjen=t.filter(function(x){return !mestret(x.id)}),mg=el("section",{k:"gruppe"},el("h2",{t:"Merker"}),tatt.length?merkeliste(tatt):el("p",{k:"dempet",t:"Du får et merke for hver øvelse du mestrer."}));
+  if(igjen.length)mg.append(el("details",{},el("summary",{t:igjen.length+" merker du kan ta",style:"cursor:pointer;font-weight:600;margin-bottom:12px"}),merkeliste(igjen)));s.append(mg);
   var m=el("p",{k:"melding",role:"status"}),fil=el("input",{type:"file",id:"restoreFile",accept:"application/json",hidden:true}),k=el("section",{k:"kort"});
   k.append(el("h2",{t:"Ta vare på arbeidet"}),el("p",{t:"Alt ligger på denne PC-en. Last ned en kopi hvis du skal bytte maskin."}),
     el("div",{k:"rad"},knapp("Last ned kopi","",function(){
@@ -446,6 +541,8 @@ function skriverom(){
     el("ol",{},el("li",{t:"Hvilken bok har du valgt, og hvordan begynner den?"}),el("li",{t:"Beskriv en person. Vis til noe personen sier eller gjør."}),el("li",{t:"Hvordan får forfatteren deg til å lese videre? Gi et eksempel."})));
   ["Jeg har tre avsnitt","Jeg har minst to eksempler fra boka","Jeg har delt de lange setningene","Jeg har lest teksten høyt"].forEach(function(t,i){var b=el("input",{type:"checkbox",paa:{change:function(){c[i]=b.checked;lagre("checks",c)}}});b.checked=!!c[i];o.append(el("label",{k:"valg"},b,t))});
   s.append(o);
+  var paa=SKRIVEOPPDRAG.filter(function(q){var z=tekststatus(q.id);return kanAapnes(q)&&z[1]&&!z[2]});
+  if(paa.length){var pl=el("div",{k:"liste"});paa.forEach(function(q){pl.append(tekstrad(q))});s.append(el("section",{k:"gruppe ikke-fokus"},el("h2",{t:"Tekster du har begynt på"}),pl))}
   var ti=el("input",{id:"title",type:"text",k:"tittel",placeholder:"Overskrift","aria-label":"Overskrift",autocomplete:"off",spellcheck:"false"}),
     ma=el("input",{id:"goal",type:"text",autocomplete:"off",spellcheck:"false"}),te=el("textarea",{id:"text",placeholder:"Start her","aria-label":"Teksten din",spellcheck:"false"}),
     wc=el("b",{id:"wc"}),la=el("span",{k:"dempet",id:"saved",role:"status"}),m=el("p",{k:"melding",role:"status",id:"msg"});
@@ -474,9 +571,10 @@ function zip(filer){
   return new Blob(deler.concat(kat,[h([[0x06054b50,4],[0,2],[0,2],[filer.length,2],[filer.length,2],[str,4],[pos,4],[0,2]])]),{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
 function xml(s){return Array.from(s).filter(function(c){var p=c.codePointAt(0);return !((p<32&&p!==9)||(p>=0xD800&&p<=0xDFFF)||p===0xFFFE||p===0xFFFF)}).join("").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
-function word(tittel,mal,tekst){
+function word(tittel,mal,tekst,ekstra){
   function a(s,str,fet){return '<w:p><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr><w:r><w:rPr>'+(fet?"<w:b/>":"")+'<w:sz w:val="'+str+'"/></w:rPr><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r></w:p>'}
   var b=a(tittel.trim()||"Uten overskrift",32,true);if(mal.trim())b+=a("Mitt mål: "+mal.trim(),22);tekst.split("\n").forEach(function(l){b+=a(l,24)});
+  (ekstra||[]).forEach(function(x){b+=a("",24)+a(x[0],28,true);x[1].split("\n").forEach(function(l){b+=a(l,24)})});
   return wordFra(b);
 }
 function wordFra(b){
