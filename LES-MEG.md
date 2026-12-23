@@ -7,4 +7,4 @@
 - `app.js`: programkoden
 - `fonter/`: Familjen Grotesk og Atkinson Hyperlegible Next, begge med SIL Open Font License 1.1
 
-Overføring til lærerens regneark er av. Den slås på med `SYNK_PAA=true` øverst i `app.js`, og først når skolen har avklart lagring av elevdata.
+Siden sender ingenting. Alt eleven gjør, ligger i elevens egen nettleser.

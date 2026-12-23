@@ -1,11 +1,6 @@
 /* NORSKARENAEN – PROGRAMKODE. Oppgavene ligger i oppgaver.js, utseendet i stil.css. */
 "use strict";
 
-/* Overføring til lærerens regneark. AV til skolen har avklart lagring av elevdata.
-   Sett til true for å slå på. Da sendes brukernavn, poeng, antall merker og siste mål. Aldri elevtekster. */
-var SYNK_PAA=false;
-var SYNK_URL="https://script.google.com/macros/s/AKfycbyl9OtNgQvX1loH6I7_qSSFbYTwhFaAHZSZQgKYL1hYHdzeXeUt3JFtFcnvRB-ocqTNLw/exec";
-
 var MESTRET=0.8; /* andel riktige på første forsøk i en hel runde */
 var NIVAA=[[0,"Benken"],[60,"Innbytter"],[130,"Startelleveren"],[200,"Kaptein"],[240,"Legende"],[400,"Landslaget"],[700,"Proff"],[1100,"Verdensmester"]];
 var OMRAADER=["Språk","Skriving","Lesing","Fortelling","Nynorsk"];
@@ -45,9 +40,13 @@ function rik(node,s){s.split(/\*\*(.+?)\*\*/).forEach(function(d,i){node.append(
 var minne={},bruker="";
 function raa(k,v){
   if(arguments.length===1){try{var x=localStorage.getItem(k);return x===null?(k in minne?minne[k]:null):x}catch(e){return k in minne?minne[k]:null}}
-  minne[k]=v;try{localStorage.setItem(k,v);return true}catch(e){return false}
+  try{localStorage.setItem(k,v);delete minne[k];return true}
+  catch(e){if(e&&(e.name==="QuotaExceededError"||e.name==="NS_ERROR_DOM_QUOTA_REACHED")){if(window.lagringFull)lagringFull(k);return false}minne[k]=v;return false}
 }
 function nokler(){try{return Object.keys(localStorage)}catch(e){return Object.keys(minne)}}
+/* Bytter side uten nytt steg i historikken. I en forhåndsvisning er adressen about:srcdoc, og da må hele adressen oppgis. */
+function byttAdresse(h){try{history.replaceState(null,"",location.href.split("#")[0]+h)}catch(e){location.hash=h}}
+if(location.protocol==="about:")document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();var h=a.getAttribute("href");if(h==="#innhold")$("#innhold").focus();else location.hash=h});
 function fjern(k){delete minne[k];try{localStorage.removeItem(k)}catch(e){}}
 /* Navnet kodes, og | skiller delene. Da kan ikke TESTA treffe dataene til TESTA_B. */
 function forledFor(u){return "na_u|"+encodeURIComponent(u.toLowerCase())+"|"}
@@ -83,7 +82,7 @@ function loggSvar(id,rett){
   x[0]++;if(rett)x[1]++;x[2]+=forrigeSvar?Math.min(90,Math.round((naa-forrigeSvar)/1000)):20;forrigeSvar=naa;
   st.logg=(st.logg||[]).concat([[id,rett?1:0,naa]]).slice(-80);
 }
-function registrer(x,q,rett){var p=prog(x.id);p.start=1;p.forsok++;p.sist=new Date().toISOString();loggSvar(q.id,rett);if(!rett){p.feil=p.feil||{};p.feil[q.id]=(p.feil[q.id]||0)+1}if(rett){p.riktige++;poeng(q.id,x.type==="skriv"?5:10)}lagre("state",st);synk()}
+function registrer(x,q,rett){var p=prog(x.id);p.start=1;p.forsok++;p.sist=new Date().toISOString();loggSvar(q.id,rett);if(!rett){p.feil=p.feil||{};p.feil[q.id]=(p.feil[q.id]||0)+1}if(rett){p.riktige++;poeng(q.id,x.type==="skriv"?5:10)}lagre("state",st)}
 function nivaa(){var i=0;while(i+1<NIVAA.length&&st.xp>=NIVAA[i+1][0])i++;var n=NIVAA[i+1];return {navn:NIVAA[i][1],neste:n?n[1]:null,igjen:n?n[0]-st.xp:0,andel:n?(st.xp-NIVAA[i][0])/(n[0]-NIVAA[i][0]):1}}
 
 /* Samme elev i flere faner: hent siste tilstand når en annen fane lagrer. */
@@ -102,6 +101,9 @@ function finn(id){return OPPGAVER.find(function(x){return x.id===id})}
 
 /* ---------- Temaer og skriveoppdrag ----------
    Rekkefølgen er et forslag. Ingenting er låst bak noe annet, bortsett fra pakkene. */
+var FOLGER="Med øvingsresultater ser læreren hvilke øvelser du har gjort, og hvor mange svar som var riktige.";
+/* To knapper når eleven har øvd. Uten øving finnes det ingenting å velge mellom. */
+function wordKnapper(lag){return resultatfil()?[knapp("Word med øvingsresultater","hoved",function(){lag(true)}),knapp("Word med bare teksten","",function(){lag(false)})]:[knapp("Last ned som Word","hoved",function(){lag(false)})]}
 var TRINNAVN=["Grunntrening","Kampnivå","Mesterutfordring"];
 function oppdrag(id){return SKRIVEOPPDRAG.find(function(x){return x.id===id})}
 function kanAapnes(x){return !x.pakke||aapen(x.pakke)}
@@ -112,7 +114,8 @@ function temaFor(id){return TEMAER.find(function(t){return t.rekke.some(function
 /* [klasse, tekst, ferdig] */
 function tekststatus(id){
   if(window.PLATTFORM){var p=PLATTFORM.tekststatus(id);if(p)return p}
-  if((hent("tekst_"+id,null)||{}).lastet)return ["mestret","Skrevet",true];
+  /* Lastet ned: fila er laget. Fullført: eleven sier seg ferdig. Kompetanse avgjøres bare av læreren. */
+  var h=hent("tekst_"+id,null)||{};if(h.ferdig)return ["","Fullført",true];if(h.lastet)return ["pabegynt","Lastet ned",false];
   return ord(hent("utk_"+id,"")||"")?["pabegynt","Utkast",false]:["","",false];
 }
 function temaTall(t){var o=0,m=0,s=0,f=0;rekke(t).forEach(function(r){if(Array.isArray(r))r.forEach(function(q){s++;if(tekststatus(q.id)[2])f++});else{o++;if(mestret(r.id))m++}});return {ov:o,mestret:m,tekster:s,skrevet:f}}
@@ -120,30 +123,7 @@ function temaTall(t){var o=0,m=0,s=0,f=0;rekke(t).forEach(function(r){if(Array.i
 function nesteITema(t){return rekke(t).find(function(r){return Array.isArray(r)?!r.some(function(q){return tekststatus(q.id)[2]}):!mestret(r.id)})||null}
 function minutter(x){return x.sporsmaal?Math.max(3,Math.round(Math.min(x.type==="skriv"?8:99,x.sporsmaal.length)*.6)+(x.tekst?2:0)):[15,30,60][x.nivaa-1]}
 
-/* ---------- Synkronisering ---------- */
-var synkTimer=null;
 function lagringstekst(t){$("#lagring").textContent=t||(bruker?"Alt lagres på denne PC-en. Ingenting sendes videre.":"")}
-function synk(){
-  if(!SYNK_PAA)return;
-  lagre("venter",1);clearTimeout(synkTimer);synkTimer=setTimeout(sendNaa,800);
-}
-function sendNaa(){
-  if(!SYNK_PAA||!bruker||!hent("venter",0))return;
-  var hvem=bruker;
-  lagringstekst("Sender framgangen til læreren …");
-  fetch(SYNK_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({
-    u:bruker,xp:st.xp,badges:OPPGAVER.filter(function(x){return mestret(x.id)}).length,goal:hent("goal",""),ts:new Date().toISOString()
-  })}).then(function(r){return r.text()}).then(function(t){
-    if(t.trim()!=="ok")throw new Error(t);
-    if(hvem!==bruker)return;
-    lagre("venter",0);lagringstekst("Framgangen er sendt til læreren kl. "+new Date().toLocaleTimeString("nb-NO",{hour:"2-digit",minute:"2-digit"})+".");
-  }).catch(function(){
-    if(hvem!==bruker)return;
-    lagringstekst("Framgangen ble ikke sendt til læreren. Den er lagret her, og vi prøver igjen om litt.");
-    clearTimeout(synkTimer);synkTimer=setTimeout(sendNaa,60000);
-  });
-}
-addEventListener("online",sendNaa);
 
 /* ---------- Ramme og sidebytte ---------- */
 var SIDER=[["hjem","Hjem","hjem"],["plan","Min plan","plan"],["skriv","Skriverom","penn"],["utvikling","Utvikling","vekst"]];
@@ -161,7 +141,7 @@ function rute(){
   if(h==="larer"){larer();return}
   if(!bruker){innlogging();return}
   var a=h.split("/");
-  if(h.indexOf("apne-")===0&&PAKKER.some(function(p){return p.id===h.slice(5)})){aapne(h.slice(5));history.replaceState(null,"","#hjem");hjem()}
+  if(h.indexOf("apne-")===0&&PAKKER.some(function(p){return p.id===h.slice(5)})){aapne(h.slice(5));byttAdresse("#hjem");hjem()}
   else if(a[0]==="ov"&&a[1]==="blandet")ovSkriv(null);
   else if(a[0]==="ov"&&finn(a[1])&&(!finn(a[1]).pakke||aapen(finn(a[1]).pakke)))ovelse(finn(a[1]),+a[2]||0);
   else if(a[0]==="tema"&&temaer().some(function(t){return t.id===a[1]}))temaside(TEMAER.find(function(t){return t.id===a[1]}));
@@ -199,9 +179,9 @@ function loggInn(v){
 function start(){
   lesTilstand();$("#nav").hidden=false;
   var b=$("#bruker");b.hidden=false;b.textContent=bruker;b.setAttribute("aria-label","Innlogget som "+bruker+". Bytt bruker");b.title="Bytt bruker";
-  lagringstekst("");rute();sendNaa();
+  lagringstekst("");fjern(forled()+"venter");rute();
 }
-$("#bruker").addEventListener("click",function(){clearTimeout(synkTimer);bruker="";fjern("na_username");history.replaceState(null,"","#hjem");innlogging()});
+$("#bruker").addEventListener("click",function(){bruker="";fjern("na_username");byttAdresse("#hjem");innlogging()});
 
 /* ---------- Hjem ---------- */
 function rad(x){
@@ -253,7 +233,7 @@ function hjem(){
 
 /* ---------- Tema ---------- */
 function temarad(t){
-  var n=temaTall(t),forste=finn(t.rekke[0]),ferdig=n.mestret===n.ov&&n.skrevet;
+  var n=temaTall(t),forste=finn(t.rekke[0]),ferdig=n.mestret===n.ov;
   return el("button",{type:"button",k:"ov",paa:{click:function(){location.hash="tema/"+t.id}}},ikon(forste.ikon),el("span",{},el("b",{t:t.navn}),el("small",{t:n.ov+" øvelser og "+n.tekster+" skriveoppdrag"})),
     n.mestret||n.skrevet?el("span",{k:"status"+(ferdig?" mestret":""),t:n.mestret+" av "+n.ov+" mestret"}):el("span"),ikon("pil"));
 }
@@ -264,7 +244,7 @@ function tekstrad(q){
 }
 function temaside(t){
   var s=vis("hjem","smal"),n=temaTall(t),neste=nesteITema(t),niv=0,sti=el("div",{k:"sti"}),liste=null;
-  s.append(el("div",{},el("p",{k:"dempet"},el("a",{href:"#hjem",t:t.omraade})),el("h1",{t:t.navn}),el("p",{k:"ingress",t:n.mestret+" av "+n.ov+" øvelser mestret. "+(n.skrevet?n.skrevet+(n.skrevet===1?" tekst":" tekster")+" skrevet.":"Du får bruke det du øver på, i egne tekster underveis.")})));
+  s.append(el("div",{},el("p",{k:"dempet"},el("a",{href:"#hjem",t:t.omraade})),el("h1",{t:t.navn}),el("p",{k:"ingress",t:n.mestret+" av "+n.ov+" øvelser mestret. "+(n.skrevet?n.skrevet+(n.skrevet===1?" tekst":" tekster")+" fullført.":"Du får bruke det du øver på, i egne tekster underveis.")})));
   function merk(rad){rad.classList.add("neste");rad.querySelector("small").append(el("em",{t:"Anbefalt neste"}));return rad}
   rekke(t).forEach(function(r){
     if(Array.isArray(r)){
@@ -275,7 +255,7 @@ function temaside(t){
     if(!liste){liste=el("div",{k:"liste"});sti.append(liste)}
     var z=rad(r);z.querySelector("small").textContent+=" · ca. "+minutter(r)+" min";liste.append(r===neste?merk(z):z);
   });
-  s.append(sti,el("p",{k:"dempet",t:"Rekkefølgen er et forslag. Du kan starte hvor du vil, og ta øvelser på nytt."}));
+  s.append(sti,el("p",{k:"dempet",t:"Rekkefølgen er et forslag. Mestret gjelder øvelsene. Hvor god en tekst er, er det læreren som vurderer."}));
 }
 
 /* ---------- Skriveoppdrag ---------- */
@@ -309,11 +289,15 @@ function oppdragside(q){
   s.append(el("div",{},el("p",{k:"dempet"},el("a",{href:"#tema/"+t.id,t:t.navn}),". "+TRINNAVN[q.nivaa-1]+", "+q.type.toLowerCase()),el("h1",{t:q.tittel,lang:q.maalform==="nynorsk"?"nn":null})),oppdragsinfo(q));
   te.value=hent(nk,"")||"";function tell(){wc.textContent=ord(te.value)+" ord (mål: "+q.min+"–"+q.maks+")"}tell();
   te.addEventListener("input",function(){la.textContent=lagre(nk,te.value)?"Lagret på denne PC-en":"Får ikke lagret her. Last ned før du lukker siden.";tell()});
-  s.append(el("section",{k:"kort ark"},te,el("div",{k:"rad"},wc,la)),el("section",{k:"kort"},forsteutkast(q.id,q,te)),el("div",{k:"rad"},knapp("Last ned som Word","hoved",function(){
+  function erFerdig(){return !!(hent("tekst_"+q.id,null)||{}).ferdig}
+  var fk=knapp(erFerdig()?"Åpne teksten igjen":"Marker som fullført","",function(){
+    var h=hent("tekst_"+q.id,null)||{};if(h.ferdig)delete h.ferdig;else{if(ord(te.value)<q.min){m.textContent="Teksten har "+ord(te.value)+" ord. Målet er minst "+q.min+".";te.focus();return}h.ferdig=Date.now()}
+    lagre("tekst_"+q.id,h);fk.textContent=h.ferdig?"Åpne teksten igjen":"Marker som fullført";m.textContent=h.ferdig?"Markert som fullført. Læreren har ikke vurdert den. Husk å levere i Teams.":"Teksten er åpnet igjen."});
+  s.append(el("section",{k:"kort ark"},te,el("div",{k:"rad"},wc,la)),el("section",{k:"kort"},forsteutkast(q.id,q,te)),el("div",{k:"rad"},...wordKnapper(function(res){
     if(!ord(te.value)){m.textContent="Skriv noe først.";te.focus();return}
     var u=hent("utk1_"+q.id,null),x=u&&u.tekst.trim()!==te.value.trim()?[["Førsteutkast",u.tekst]]:[];
-    try{lastNed(word(q.tittel,"",te.value,x),q.tittel.replace(/[^\p{L}\p{N} _-]/gu,"").trim()+".docx");lagre("tekst_"+q.id,{lastet:Date.now()});m.textContent="Teksten er ikke levert ennå. Finn fila i Nedlastinger."+(x.length?" Førsteutkastet ligger nederst i fila.":"")}catch(e){m.textContent="Fila ble ikke laget. Bruk «Kopier teksten» i stedet."}
-  }),knapp("Kopier teksten","",function(){kopier(q.tittel+"\n\n"+te.value,m)}),knapp("Til temaet","stille",function(){location.hash="tema/"+t.id})),m);
+    try{lastNed(word(q.tittel,"",te.value,x,res?resultatfil(q.id):""),q.tittel.replace(/[^\p{L}\p{N} _-]/gu,"").trim()+".docx");lagre("tekst_"+q.id,Object.assign(hent("tekst_"+q.id,null)||{},{lastet:Date.now()}));m.textContent="Teksten er ikke levert ennå. Finn fila i Nedlastinger."+(x.length?" Førsteutkastet ligger nederst i fila.":"")}catch(e){m.textContent="Fila ble ikke laget. Bruk «Kopier teksten» i stedet."}
+  }),fk,knapp("Kopier teksten","",function(){kopier(q.tittel+"\n\n"+te.value,m)}),knapp("Til temaet","stille",function(){location.hash="tema/"+t.id})),m,resultatfil()?el("p",{k:"dempet",t:FOLGER}):"");
 }
 
 /* ---------- Øvelser ---------- */
@@ -348,7 +332,7 @@ function framdrift(n,av,rekke){return el("div",{style:"display:grid;gap:8px"},el
 function ferdigRunde(x,riktige,av){
   var p=prog(x.id),foer=mestret(x.id);p.start=1;p.runder++;p.best=Math.max(p.best,riktige/av);p.hist=(p.hist||[]).concat([[Date.now(),riktige,av]]).slice(-20);
   if(!foer&&mestret(x.id))poeng("g"+x.id,30);
-  lagre("state",st);lagre("runde_"+x.id,null);synk();return !foer&&mestret(x.id);
+  lagre("state",st);lagre("runde_"+x.id,null);return !foer&&mestret(x.id);
 }
 function oppsummering(k,x,riktige,av,nytt,igjen,videre){
   k.replaceChildren(el("p",{k:"dempet",t:"Riktig på første forsøk"}),el("p",{k:"resultat",t:riktige+" av "+av}));
@@ -462,8 +446,8 @@ function egen(x,k){
     el("div",{k:"felt"},el("label",{for:"fix",t:"Din gamle tekst"}),t),el("div",{k:"rad"},knapp("Sjekk teksten","hoved",function(){analyser(x,t.value,ut)}),knapp("Sett mål","",function(){gaa(x,3)})),ut);
 }
 function kopier(tekst,m){
-  var feil=function(){m.textContent="Klarte ikke å kopiere. Merk teksten og trykk Ctrl+C."};
-  try{navigator.clipboard.writeText(tekst).then(function(){m.textContent="Kopiert. Lim inn med Ctrl+V."},feil)}catch(e){feil()}
+  var feil=function(){m.textContent="Klarte ikke å kopiere. Merk teksten og trykk Ctrl+C.";return false};
+  try{return navigator.clipboard.writeText(tekst).then(function(){m.textContent="Kopiert. Lim inn med Ctrl+V.";return true},feil)}catch(e){return Promise.resolve(feil())}
 }
 function maal(x,k){
   if(!prog(x.id).runder){k.append(el("h2",{t:"Fullfør oppgavene først"}),el("p",{t:"Når du har gjort en hel runde, kan du sette deg et mål."}),el("div",{},knapp("Gå til oppgavene","hoved",function(){gaa(x,1)})));return}
@@ -471,7 +455,7 @@ function maal(x,k){
   k.append(el("h2",{t:"Hva skal du huske neste gang?"}),el("div",{k:"felt"},el("label",{for:"myg",t:"Mitt mål"}),i,el("p",{k:"dempet",t:"Eksempel: Jeg leser høyt og setter punktum når tanken er ferdig."})),
     el("div",{k:"rad"},knapp("Lagre og kopier målet","hoved",function(){
       var g=i.value.trim();if(ord(g)<3){m.textContent="Skriv en hel setning først.";i.focus();return}
-      lagre("goal_"+x.id,g);lagre("goal",g);poeng("m"+x.id,10);synk();
+      lagre("goal_"+x.id,g);lagre("goal",g);poeng("m"+x.id,10);
       var t="Øvd på: "+x.navn+" ("+new Date().toLocaleDateString("nb-NO")+")\nStatus: "+status(x.id)[1]+"\nMitt mål: "+g;kv.textContent=t;kv.hidden=false;kopier(t,m);
     }),nesteEtter(x),knapp("Til temaet","stille",function(){location.hash="tema/"+temaFor(x.id).id})),m,kv,el("p",{k:"dempet",t:"Lim målet inn på «Min side» i klassenotatblokka i Teams."}));
 }
@@ -551,11 +535,11 @@ function skriverom(){
   var fo=knapp("Skriv uforstyrret","stille",function(){var paa=document.body.classList.toggle("fokus");fo.textContent=paa?"Avslutt uforstyrret":"Skriv uforstyrret";te.focus()});
   s.append(el("div",{k:"kort ikke-fokus felt"},el("label",{for:"goal",t:"Mitt mål fra forrige tilbakemelding"}),ma),
     el("section",{k:"kort ark"},ti,te,el("div",{k:"rad"},wc,la,fo)),
-    el("div",{k:"rad"},knapp("Last ned som Word","hoved",function(){
+    el("div",{k:"rad"},...wordKnapper(function(res){
       if(!ord(te.value)){m.textContent="Skriv noe først.";te.focus();return}
       var n=(ti.value.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"Norsktekst")+".docx";
-      try{lastNed(word(ti.value,ma.value,te.value),n);m.textContent="Teksten er ikke levert ennå. Finn fila i Nedlastinger, og lever den i Teams."}catch(e){m.textContent="Fila ble ikke laget. Bruk «Kopier teksten» i stedet."}
-    }),knapp("Kopier teksten","",function(){kopier([ti.value,ma.value&&"Mål: "+ma.value,te.value].filter(Boolean).join("\n\n"),m)})),m);
+      try{lastNed(word(ti.value,ma.value,te.value,null,res?resultatfil():""),n);m.textContent="Teksten er ikke levert ennå. Finn fila i Nedlastinger, og lever den i Teams."}catch(e){m.textContent="Fila ble ikke laget. Bruk «Kopier teksten» i stedet."}
+    }),knapp("Kopier teksten","",function(){kopier([ti.value,ma.value&&"Mål: "+ma.value,te.value].filter(Boolean).join("\n\n"),m)})),m,resultatfil()?el("p",{k:"dempet ikke-fokus",t:FOLGER}):"");
   tell();
 }
 /* Ekte .docx uten bibliotek: en zip uten komprimering */
@@ -571,17 +555,20 @@ function zip(filer){
   return new Blob(deler.concat(kat,[h([[0x06054b50,4],[0,2],[0,2],[filer.length,2],[filer.length,2],[str,4],[pos,4],[0,2]])]),{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
 function xml(s){return Array.from(s).filter(function(c){var p=c.codePointAt(0);return !((p<32&&p!==9)||(p>=0xD800&&p<=0xDFFF)||p===0xFFFE||p===0xFFFF)}).join("").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
-function word(tittel,mal,tekst,ekstra){
-  function a(s,str,fet){return '<w:p><w:pPr><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr><w:r><w:rPr>'+(fet?"<w:b/>":"")+'<w:sz w:val="'+str+'"/></w:rPr><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r></w:p>'}
-  var b=a(tittel.trim()||"Uten overskrift",32,true);if(mal.trim())b+=a("Mitt mål: "+mal.trim(),22);tekst.split("\n").forEach(function(l){b+=a(l,24)});
-  (ekstra||[]).forEach(function(x){b+=a("",24)+a(x[0],28,true);x[1].split("\n").forEach(function(l){b+=a(l,24)})});
-  return wordFra(b);
+function word(tittel,mal,tekst,ekstra,res){
+  /* Stilnavnene er usynlige for eleven, og gjør at læreren slipper å blande overskrift, mål, utkast og tekst. */
+  function a(s,str,fet,stil){return '<w:p><w:pPr><w:pStyle w:val="Na'+stil+'"/><w:spacing w:after="160" w:line="300" w:lineRule="auto"/></w:pPr><w:r><w:rPr>'+(fet?"<w:b/>":"")+'<w:sz w:val="'+str+'"/></w:rPr><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r></w:p>'}
+  var b=a(tittel.trim()||"Uten overskrift",32,true,"Tittel");if(mal.trim())b+=a("Mitt mål: "+mal.trim(),22,false,"Maal");tekst.split("\n").forEach(function(l){b+=a(l,24,false,"Tekst")});
+  (ekstra||[]).forEach(function(x){b+=a("",24,false,"Utkast")+a(x[0],28,true,"UtkastTittel");x[1].split("\n").forEach(function(l){b+=a(l,24,false,"Utkast")})});
+  return wordFra(b,res||"");
 }
-function wordFra(b){
+/* Øvingsresultatene, uten navn og uten tekstene. Bare med når eleven har valgt det. */
+function resultatfil(oppdrag){return st&&Object.keys(st.prog||{}).length?JSON.stringify({v:1,laget:Date.now(),oppdrag:oppdrag||"",prog:st.prog,dager:st.dager||{},xp:st.xp||0}):""}
+function wordFra(b,res){
   var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',o="http://schemas.openxmlformats.org/";
   return zip([["[Content_Types].xml",x+'<Types xmlns="'+o+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
     ["_rels/.rels",x+'<Relationships xmlns="'+o+'package/2006/relationships"><Relationship Id="rId1" Type="'+o+'officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
-    ["word/document.xml",x+'<w:document xmlns:w="'+o+'wordprocessingml/2006/main"><w:body>'+b+'</w:body></w:document>']]);
+    ["word/document.xml",x+'<w:document xmlns:w="'+o+'wordprocessingml/2006/main"><w:body>'+b+'</w:body></w:document>']].concat(res?[["word/_rels/document.xml.rels",x+'<Relationships xmlns="'+o+'package/2006/relationships"><Relationship Id="rId1" Type="'+o+'officeDocument/2006/relationships/customXml" Target="../customXml/item1.xml"/></Relationships>'],["customXml/item1.xml",x+'<norskarenaen xmlns="urn:norskarenaen:resultat">'+xml(res)+'</norskarenaen>']]:[]));
 }
 
 /* ---------- For lærer ---------- */
